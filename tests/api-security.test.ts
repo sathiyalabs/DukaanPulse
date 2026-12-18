@@ -111,3 +111,16 @@ test("transcription preserves the actual audio filename and MIME type", async (t
   });
   assert.equal((await stt.POST(audioRequest())).status, 200);
 });
+test("a request rejected by the deployment quota does not spend the workspace quota", async (t) => {
+  sqlite.exec("DELETE FROM provider_usage");
+  const day = new Date().toISOString().slice(0, 10);
+  sqlite.prepare("INSERT INTO provider_usage VALUES (?, ?)").run(day + ":global", 100);
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () => { calls++; return Response.json({}); });
+  for (let i = 0; i < 3; i++) {
+    assert.equal((await chat.POST(jsonRequest("ai-chat", { question: "Help" }))).status, 429);
+  }
+  const row = sqlite.prepare("SELECT count FROM provider_usage WHERE key=?").get(day + ":session:" + "a".repeat(64)) as { count: number } | undefined;
+  assert.equal(row?.count ?? 0, 0, "rejected requests must not drain the workspace's daily quota");
+  assert.equal(calls, 0);
+});

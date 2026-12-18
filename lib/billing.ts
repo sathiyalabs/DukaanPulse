@@ -197,6 +197,29 @@ export const PAYTM_DEFAULT_CONFIG = {
 };
 
 /**
+ * Calendar date (YYYY-MM-DD) in the device's local time zone. Bills record
+ * their hour with getHours(), so the date must use the same clock: the UTC
+ * date from toISOString() is the previous day before 05:30 in India.
+ */
+export function localDateString(now: Date): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+/**
+ * Next bill number for a day, e.g. "DP-20261219-007". Numbers follow the
+ * bills already saved for that date, so two bills never share an id.
+ */
+export function nextBillId(date: string, bills: Pick<Bill, "id">[]): string {
+  const prefix = `DP-${date.replace(/-/g, "")}-`;
+  const last = bills.reduce((max, b) => {
+    if (!b.id.startsWith(prefix)) return max;
+    const n = Number(b.id.slice(prefix.length));
+    return Number.isSafeInteger(n) && n > max ? n : max;
+  }, 0);
+  return prefix + String(last + 1).padStart(3, "0");
+}
+
+/**
  * Builds the official UPI dynamic QR format accepted by Paytm and all Indian UPI apps.
  */
 export function buildPaytmUPIUrl(params: {
