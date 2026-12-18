@@ -6,6 +6,8 @@ import {
   Bill,
   ProductCategory,
   buildPaytmUPIUrl,
+  localDateString,
+  nextBillId,
   generateQRCode,
   computeSalesAnalytics,
   getSavedProducts,
@@ -177,9 +179,7 @@ export function BillingScreen({
   const handleOpenPaytmQR = async () => {
     if (totalAmount <= 0) return;
 
-    const now = new Date();
-    const dateStr = now.toISOString().slice(0, 10);
-    const billId = `DP-${dateStr.replace(/-/g, "")}-${String(Math.floor(100 + Math.random() * 900))}`;
+    const billId = nextBillId(localDateString(new Date()), getSavedBills("all"));
 
     setCurrentBillId(billId);
     setBillTotalAmount(totalAmount);
@@ -204,7 +204,7 @@ export function BillingScreen({
 
     // Save completed real merchant bill to repository with explicit isSynthetic: false
     const now = new Date();
-    const dateStr = now.toISOString().slice(0, 10);
+    const dateStr = localDateString(now);
     const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 
     const newBill: Bill = {

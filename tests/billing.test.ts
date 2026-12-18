@@ -71,3 +71,26 @@ test("computeSalesAnalytics computes product sales, inactive dead hours, and day
   assert.ok(analytics.voiceBriefingTa.includes("ரூபாய்"));
   assert.ok(analytics.deadHoursWarningTa.includes("நேரங்களில்"));
 });
+
+test("bill date uses the same local clock as the bill hour", async () => {
+  const { localDateString } = await import("../lib/billing");
+  const previous = process.env.TZ;
+  process.env.TZ = "Asia/Kolkata";
+  try {
+    const now = new Date("2026-12-18T23:45:00Z"); // 05:15 on 19 Dec in India
+    assert.equal(now.getHours(), 5);
+    assert.equal(localDateString(now), "2026-12-19");
+  } finally {
+    process.env.TZ = previous;
+  }
+});
+
+test("bill ids are sequential per day and never repeat", async () => {
+  const { nextBillId } = await import("../lib/billing");
+  const bills: { id: string }[] = [];
+  for (let i = 0; i < 1000; i++) bills.push({ id: nextBillId("2026-12-19", bills) });
+  assert.equal(new Set(bills.map((b) => b.id)).size, 1000);
+  assert.equal(bills[0].id, "DP-20261219-001");
+  assert.equal(nextBillId("2026-12-20", bills), "DP-20261220-001");
+  assert.equal(nextBillId("2026-11-15", [{ id: "DP-20261115-042" }, { id: "SEED-1" }]), "DP-20261115-043");
+});
