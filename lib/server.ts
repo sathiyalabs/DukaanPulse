@@ -189,6 +189,11 @@ function getFallbackDb(): D1DatabaseLike {
                 providerUsage.set(key, cur + 1);
                 changes = 1;
               }
+            } else if (sql.includes("UPDATE provider_usage SET count=count-1")) {
+              const [key] = boundParams as [string];
+              const cur = providerUsage.get(key) ?? 0;
+              providerUsage.set(key, cur - 1);
+              changes = 1;
             } else if (sql.includes("INSERT OR IGNORE INTO provider_cache")) {
               const [key, scope, status, created_at] = boundParams as [string, string, string, number];
               if (!providerCache.has(key)) {
@@ -343,18 +348,30 @@ export async function reserveUsage(scope: string) {
   const day = new Date().toISOString().slice(0, 10),
     keys = [`${day}:${scope}`, `${day}:global`],
     limits = [settings().daily, settings().global];
-  for (let i = 0; i < keys.length; i++) {
-    await db()
-      .prepare("INSERT OR IGNORE INTO provider_usage(key,count) VALUES(?,0)")
-      .bind(keys[i])
-      .run();
-    const r = await db()
-      .prepare(
-        "UPDATE provider_usage SET count=count+1 WHERE key=? AND count<?",
-      )
-      .bind(keys[i], limits[i])
-      .run();
-    if (!r.meta.changes) throw Error("rateLimit");
+  const claimed: string[] = [];
+  try {
+    for (let i = 0; i < keys.length; i++) {
+      await db()
+        .prepare("INSERT OR IGNORE INTO provider_usage(key,count) VALUES(?,0)")
+        .bind(keys[i])
+        .run();
+      const r = await db()
+        .prepare(
+          "UPDATE provider_usage SET count=count+1 WHERE key=? AND count<?",
+        )
+        .bind(keys[i], limits[i])
+        .run();
+      if (!r.meta.changes) throw Error("rateLimit");
+      claimed.push(keys[i]);
+    }
+  } catch (e) {
+    for (const k of claimed) {
+      await db()
+        .prepare("UPDATE provider_usage SET count=count-1 WHERE key=?")
+        .bind(k)
+        .run();
+    }
+    throw e;
   }
 }
 export async function digest(v: string) {
