@@ -1,5 +1,7 @@
 # DukaanPulse (துக்கான் பல்ஸ்)
 
+[![CI](https://github.com/sathiyalabs/DukaanPulse/actions/workflows/ci.yml/badge.svg)](https://github.com/sathiyalabs/DukaanPulse/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **Indic AI-Powered POS, Dynamic UPI Standee & Retail Growth Engine for Indian Merchants**
 
 **Live app:** [https://dukaanpulse.vercel.app/](https://dukaanpulse.vercel.app/)
